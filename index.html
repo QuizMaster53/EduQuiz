@@ -385,35 +385,14 @@ function lockAndAdvance(){
 }
 $("nextBtn").onclick=()=>{if(!locked)lockAndAdvance();};
 
+
 async function finishQuiz(){
   $("questionText").textContent = "Test yakunlandi!";
-  $("questionProgress").textContent = "Natija hisoblanmoqda...";
+  $("questionProgress").textContent = "Natija yuborilmoqda...";
   $("answerButtons").innerHTML = "";
   $("nextBtn").disabled = true;
 
   try {
-    const answerKeySnap = await getDocs(
-      collection(db, "quizzes", activeQuiz.pin, "answerKeys")
-    );
-
-    const answerKeys = {};
-    answerKeySnap.forEach(doc => {
-     answerKeys[doc.id] = doc.data().correct;
-    });
-
-    let score = 0;
-
-    answers.forEach(answer => {
-      if (answerKeys[answer.questionId] === answer.selected) {
-        score++;
-      }
-    });
-
-    const total = answers.length;
-    const percent = total > 0
-      ? Math.round((score / total) * 100)
-      : 0;
-
     const quizSnap = await getDoc(
       doc(db, "quizzes", activeQuiz.pin)
     );
@@ -422,37 +401,37 @@ async function finishQuiz(){
       throw new Error("Test topilmadi");
     }
 
-    const ownerUid = quizSnap.data().ownerUid;
+    const quizData = quizSnap.data();
 
     await addDoc(collection(db, "results"), {
       studentName: studentName,
-      quizTitle: quizSnap.data().title,
+      quizTitle: quizData.title,
       quizPin: activeQuiz.pin,
-      ownerUid: ownerUid,
-      score: score,
-      total: total,
-      percent: percent,
+      ownerUid: quizData.ownerUid,
+      selectedAnswers: answers,
       createdAt: new Date().toISOString()
     });
 
-    $("questionProgress").textContent =
-      `Natijangiz: ${score}/${total} (${percent}%)`;
+    $("questionProgress").textContent = "Test yakunlandi!";
 
-    $("answerButtons").innerHTML =
-      `<div class="panel">
-        <h2>${percent >= 80 ? "🏆 Ajoyib natija!" :
-          percent >= 50 ? "👏 Yaxshi natija!" :
-          "📚 Yana mashq qiling!"}</h2>
-        <p>Natijangiz o‘qituvchiga yuborildi.</p>
-      </div>`;
+    $("answerButtons").innerHTML = `
+      <div class="panel">
+        <h2>👏 Test yakunlandi!</h2>
+        <p>Javoblaringiz o‘qituvchiga yuborildi.</p>
+      </div>
+    `;
 
   } catch(e) {
     console.error("Natija xatosi:", e);
+
     $("questionProgress").textContent =
-      "Natijani saqlashda xatolik: " + e.message;
+      "Natijani yuborishda xatolik: " + e.message;
+
     $("answerButtons").innerHTML =
       '<p class="notice">O‘qituvchiga natija yuborilmadi.</p>';
   }
+}
+
 
   $("nextBtn").disabled = false;
   $("nextBtn").textContent = "Bosh sahifaga qaytish";
