@@ -333,17 +333,64 @@ async function loadQuizzes() {
   }catch(e){$("quizList").textContent="Xatolik: "+e.message;}
 }
 $("refreshResultsBtn").onclick=loadResults;
-async function loadResults(){
-  if(!teacherUser)return;
-  $("resultsList").textContent="Yuklanmoqda...";
-  try{
-    const q=query(collection(db,"results"),where("ownerUid","==",teacherUser.uid));
-    const snap=await getDocs(q);$("resultsList").innerHTML="";
-    if(snap.empty){$("resultsList").textContent="Hozircha natijalar yo‘q.";return;}
-    const rows=snap.docs.map(d=>d.data()).sort((a,b)=>b.percent-a.percent||b.score-a.score);
-    rows.forEach((r,i)=>{const el=document.createElement("div");el.className="result-item";const name=document.createElement("strong");name.textContent=`${i+1}. ${r.studentName}`;const detail=document.createElement("p");detail.textContent=`${r.quizTitle} · ${r.score}/${r.total} · ${r.percent}%`;el.append(name,detail);$("resultsList").appendChild(el);});
-  }catch(e){$("resultsList").textContent="Natijalarni olishda xatolik: "+e.message;}
+
+async function loadResults() {
+  if (!teacherUser) return;
+
+  $("resultsList").textContent = "Yuklanmoqda...";
+
+  try {
+    const q = query(
+      collection(db, "results"),
+      where("ownerUid", "==", teacherUser.uid)
+    );
+
+    const snap = await getDocs(q);
+
+    $("resultsList").innerHTML = "";
+
+    if (snap.empty) {
+      $("resultsList").textContent = "Hozircha natijalar yo‘q.";
+      return;
+    }
+
+    // Eng yaxshi natijalarni saralash
+    const rows = snap.docs
+      .map(d => d.data())
+      .sort((a, b) =>
+        b.percent - a.percent || b.score - a.score
+      );
+
+    // Faqat TOP 3
+    const winners = rows.slice(0, 3);
+
+    const medals = ["🥇", "🥈", "🥉"];
+
+    const heading = document.createElement("h2");
+    heading.textContent = "🏆 TOP 3 SOVRINDORLAR";
+    $("resultsList").appendChild(heading);
+
+    winners.forEach((r, i) => {
+      const el = document.createElement("div");
+      el.className = "result-item";
+
+      const name = document.createElement("strong");
+      name.textContent = `${medals[i]} ${i + 1}-o‘rin: ${r.studentName}`;
+
+      const detail = document.createElement("p");
+      detail.textContent =
+        `${r.quizTitle} · ${r.score}/${r.total} ball · ${r.percent}%`;
+
+      el.append(name, detail);
+      $("resultsList").appendChild(el);
+    });
+
+  } catch(e) {
+    $("resultsList").textContent =
+      "Natijalarni olishda xatolik: " + e.message;
+  }
 }
+
 
 let activeQuiz=null, questionDocs=[], qIndex=0, chosen=null, answers=[], timer=null, seconds=0, locked=false, studentName="";
 $("joinQuizBtn").onclick=joinQuiz;
@@ -386,9 +433,12 @@ function lockAndAdvance(){
 $("nextBtn").onclick=()=>{if(!locked)lockAndAdvance();};
 
 
-async function finishQuiz(){
+
+async function finishQuiz() {
+  clearInterval(timer);
+
   $("questionText").textContent = "Test yakunlandi!";
-  $("questionProgress").textContent = "Natija yuborilmoqda...";
+  $("questionProgress").textContent = "Natija hisoblanmoqda...";
   $("answerButtons").innerHTML = "";
   $("nextBtn").disabled = true;
 
@@ -403,21 +453,53 @@ async function finishQuiz(){
 
     const quizData = quizSnap.data();
 
+    // To'g'ri javoblarni olish
+    const keySnap = await getDocs(
+      collection(db, "quizzes", activeQuiz.pin, "answerKeys")
+    );
+
+    const answerKeys = {};
+    keySnap.forEach(d => {
+      answerKeys[d.id] = d.data().correct;
+    });
+
+    // Ball hisoblash
+    let score = 0;
+    const total = questionDocs.length;
+
+    answers.forEach(answer => {
+      if (
+        answer.selected !== null &&
+        answer.selected === answerKeys[answer.questionId]
+      ) {
+        score++;
+      }
+    });
+
+    const percent = Math.round((score / total) * 100);
+
+    // Natijani Firebase'ga saqlash
     await addDoc(collection(db, "results"), {
       studentName: studentName,
       quizTitle: quizData.title,
       quizPin: activeQuiz.pin,
       ownerUid: quizData.ownerUid,
       selectedAnswers: answers,
+      score: score,
+      total: total,
+      percent: percent,
       createdAt: new Date().toISOString()
     });
 
-    $("questionProgress").textContent = "Test yakunlandi!";
+    $("questionProgress").textContent =
+      `Sizning natijangiz: ${score}/${total} (${percent}%)`;
 
     $("answerButtons").innerHTML = `
       <div class="panel">
         <h2>👏 Test yakunlandi!</h2>
-        <p>Javoblaringiz o‘qituvchiga yuborildi.</p>
+        <h1>${score} / ${total}</h1>
+        <p>Natijangiz: ${percent}%</p>
+        <p>Natijangiz o'qituvchiga yuborildi!</p>
       </div>
     `;
 
@@ -425,11 +507,17 @@ async function finishQuiz(){
     console.error("Natija xatosi:", e);
 
     $("questionProgress").textContent =
-      "Natijani yuborishda xatolik: " + e.message;
+      "Xatolik: " + e.message;
 
     $("answerButtons").innerHTML =
-      '<p class="notice">O‘qituvchiga natija yuborilmadi.</p>';
+      '<p class="notice">Natija yuborilmadi. Qayta urinib ko‘ring.</p>';
   }
+
+  $("nextBtn").disabled = false;
+  $("nextBtn").textContent = "Bosh sahifaga qaytish";
+  $("nextBtn").onclick = () => location.reload();
+}
+
 
 
   $("nextBtn").disabled = false;
