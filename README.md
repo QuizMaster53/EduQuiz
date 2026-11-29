@@ -1,0 +1,2 @@
+# EduQuiz
+Online Quiz Platform
