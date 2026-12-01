@@ -637,7 +637,7 @@ $("saveQuizBtn").onclick=async()=>{
             title,pin,
             ownerUid:teacherUser.uid,
             questionCount:questions.length,
-            status:"active",
+            status:"waiting",
             createdAt:serverTimestamp()
           });
 
@@ -918,9 +918,12 @@ async function joinQuiz(){
 
     const quizSnap=await getDoc(doc(db,"quizzes",pin));
 
-    if(!quizSnap.exists()||quizSnap.data().status!=="active"){
-      throw new Error("Faol test topilmadi.");
-    }
+    if(
+  !quizSnap.exists() ||
+  !["waiting","active"].includes(quizSnap.data().status)
+){
+  throw new Error("Test topilmadi yoki unga kirish yopilgan.");
+}
 
     activeQuiz={...quizSnap.data(),pin};
 
@@ -960,9 +963,14 @@ await setDoc(
     $("quizNameLabel").textContent=activeQuiz.title;
     $("timerLabel").textContent="⏱ --";
     $("questionProgress").textContent=t("waiting");
-    $("questionText").textContent=t("waiting");
-    $("answerButtons").innerHTML="";
-    $("studentQuizMessage").textContent=t("waiting");
+$("questionText").textContent=t("waiting");
+$("answerButtons").innerHTML="";
+
+$("studentQuizMessage").textContent =
+  lang==="uz" ? "O'qituvchi testni boshlashini kuting..." :
+  lang==="ru" ? "Ожидайте начала теста учителем..." :
+  lang==="en" ? "Waiting for the teacher to start the quiz..." :
+  "Muǵallimniń testti baslawın kútip turıń...";
 
     sessionUnsub=onSnapshot(
       doc(db,"quizzes",pin,"sessions","current"),
