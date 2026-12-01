@@ -684,9 +684,14 @@ $("saveQuizBtn").onclick=async()=>{
 /* TESTLAR RO'YXATI */
 
 $("refreshQuizzesBtn").onclick=loadQuizzes;
-
+// Qatnashchilar sonini kuzatish uchun
+let participantUnsubs = [];
 async function loadQuizzes(){
   if(!teacherUser)return;
+
+  // Eski kuzatuvchilarni to'xtatish
+  participantUnsubs.forEach(unsub => unsub());
+  participantUnsubs = [];
 
   $("quizList").textContent=t("loading");
 
@@ -714,6 +719,23 @@ async function loadQuizzes(){
 
       const pin=document.createElement("p");
       pin.textContent="PIN: "+quiz.pin+" · "+quiz.questionCount+" questions";
+      // Qatnashchilar soni
+const count=document.createElement("p");
+count.textContent=t("participants")+": 0";
+
+// Bazadagi qatnashchilar sonini real vaqtda kuzatish
+const unsub=onSnapshot(
+  collection(db,"quizzes",d.id,"participants"),
+  participantsSnap=>{
+    count.textContent=t("participants")+": "+participantsSnap.size;
+  },
+  error=>{
+    count.textContent=t("participants")+": —";
+    console.error("Participants error:",error);
+  }
+);
+
+participantUnsubs.push(unsub);
 
       const start=document.createElement("button");
       start.className="btn btn-green btn-small";
@@ -748,7 +770,7 @@ async function loadQuizzes(){
         }catch(e){alert(e.message);}
       };
 
-      item.append(title,pin,start,del);
+     item.append(title,pin,count,start,del);
       $("quizList").appendChild(item);
     });
 
@@ -911,6 +933,15 @@ async function joinQuiz(){
       .sort((a,b)=>a.order-b.order);
 
     if(!questionDocs.length)throw new Error("Savollar mavjud emas.");
+    // O'quvchini qatnashchilar ro'yxatiga qo'shish
+await setDoc(
+  doc(db,"quizzes",pin,"participants",auth.currentUser.uid),
+  {
+    studentName: studentName,
+    joinedAt: serverTimestamp()
+  },
+  { merge: true }
+);
 
     answers=new Array(questionDocs.length).fill(null);
     qIndex=0;
